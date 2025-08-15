@@ -1,0 +1,47 @@
+#include <Adafruit_Fingerprint.h>
+
+// Usar UART2 en ESP32 (GPIO17=TX2, GPIO16=RX2)
+Adafruit_Fingerprint finger = Adafruit_Fingerprint(&Serial2);
+
+void setup() {
+  Serial.begin(115200);
+  delay(1000);
+  Serial.println("Buscando huellas guardadas...");
+
+  Serial2.begin(57600, SERIAL_8N1, 16, 17);  
+  finger.begin(57600);
+
+  if (finger.verifyPassword()) {
+    Serial.println("✅ Sensor de huella detectado.");
+  } else {
+    Serial.println("❌ No se encontró el sensor de huella.");
+    while (1) { delay(1); }
+  }
+}
+
+void loop() {
+  getFingerprintID();  
+  delay(1000); // pequeño retraso para evitar spam
+}
+
+int getFingerprintID() {
+  int p = finger.getImage();
+  if (p != FINGERPRINT_OK) return -1;
+
+  p = finger.image2Tz();
+  if (p != FINGERPRINT_OK) return -1;
+
+  p = finger.fingerFastSearch();
+  if (p != FINGERPRINT_OK) {
+    Serial.println("❌ No coincide con ninguna huella guardada.");
+    return -1;
+  }
+
+  // Si llegó aquí → hubo coincidencia
+  Serial.print("✅ Huella encontrada! Coincide con el ID #");
+  Serial.print(finger.fingerID);
+  Serial.print(" con confianza de ");
+  Serial.println(finger.confidence);
+
+  return finger.fingerID;
+}
