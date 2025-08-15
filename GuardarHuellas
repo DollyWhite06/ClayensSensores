@@ -1,0 +1,77 @@
+#include <Adafruit_Fingerprint.h>
+
+// Usar UART2 del ESP32 (GPIO17=TX2, GPIO16=RX2)
+Adafruit_Fingerprint finger = Adafruit_Fingerprint(&Serial2);
+
+uint8_t id;
+
+void setup() {
+  Serial.begin(115200);
+  delay(1000);
+  Serial.println("Iniciando enrolamiento de huella...");
+
+  // MUY IMPORTANTE: inicializar Serial2 en los pines correctos
+  Serial2.begin(57600, SERIAL_8N1, 16, 17);  
+  finger.begin(57600);
+
+  if (finger.verifyPassword()) {
+    Serial.println("✅ Sensor de huella detectado.");
+  } else {
+    Serial.println("❌ No se encontró el sensor de huella.");
+    while (1) { delay(1); }
+  }
+
+  Serial.println("Escribe un ID # (de 1 a 127) y presiona Enter:");
+}
+
+void loop() {
+  if (Serial.available()) {
+    id = Serial.parseInt();
+    if (id > 0) {
+      Serial.print("Enrolando ID #");
+      Serial.println(id);
+      getFingerprintEnroll();
+    }
+  }
+}
+
+uint8_t getFingerprintEnroll() {
+  int p = -1;
+  Serial.println("Coloca tu dedo en el sensor...");
+
+  // Espera huella
+  while (p != FINGERPRINT_OK) {
+    p = finger.getImage();
+  }
+
+  p = finger.image2Tz(1);
+  if (p != FINGERPRINT_OK) return p;
+
+  Serial.println("Retira el dedo...");
+  delay(2000);
+
+  p = 0;
+  Serial.println("Vuelve a colocar el mismo dedo...");
+  while (p != FINGERPRINT_OK) {
+    p = finger.getImage();
+  }
+
+  p = finger.image2Tz(2);
+  if (p != FINGERPRINT_OK) return p;
+
+  // Crear el modelo
+  p = finger.createModel();
+  if (p != FINGERPRINT_OK) {
+    Serial.println("❌ Error al crear modelo de huella");
+    return p;
+  }
+
+  // Guardar en el ID elegido
+  p = finger.storeModel(id);
+  if (p == FINGERPRINT_OK) {
+    Serial.println("✅ Huella guardada correctamente!");
+  } else {
+    Serial.println("❌ Error al guardar la huella.");
+  }
+  return p;
+}
